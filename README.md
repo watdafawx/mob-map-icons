@@ -47,8 +47,10 @@ otherwise green (from the game's own `Enemy`, `NeutralMob` and `MobCategory`, so
 
 ## Quick options over the map
 
-Bind **Quick options panel** (Controls > Mob Map Icons) or run `/mobmapicons options`. A small panel opens on top of the
-minimap or any fullscreen map (FTB Chunks, Xaero's World Map, JourneyMap) and every change shows on the map behind it at once.
+Click the **Mob Map Icons** logo in the left toolbar of the fullscreen map in FTB Chunks, Xaero's World Map
+or JourneyMap to open its quick options.
+You can also bind **Quick options panel** (Controls > Mob Map Icons) or run `/mobmapicons options` to open it over the
+minimap. Changes appear on the map behind the panel immediately.
 One compact view, no scrolling: style, mode, size, rotate, arrow, farm, players and your own icon. Style, mode and the
 tri-state rows step on a **click** and on the **mouse wheel** over the row; **right click** or **shift+click** steps back.
 The size row edits the view you are on: over a fullscreen map it is the full-screen size, in the world it is the minimap

@@ -9,9 +9,12 @@ import dev.watdafawx.mobmapicons.api.MapMod;
 import dev.watdafawx.mobmapicons.api.MapView;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -37,7 +40,7 @@ import java.util.function.Supplier;
  * large map, Xaero's World Map, JourneyMap's fullscreen map, ...) and takes the mouse through the
  * cancelable {@code ScreenEvent.Mouse*.Pre} events, only while the cursor is over it. With no
  * screen open (minimap HUD) it opens {@link HostScreen}, an invisible non-pausing screen, to get a
- * cursor. Closed, every listener returns on a single boolean check: zero render cost.
+ * cursor. Fullscreen maps also have a button that opens the panel in place.
  *
  * <p><b>Built for speed.</b> One compact page holds everything people change often: style, mode, icon size,
  * heading, arrow, farm, players, own icon. Style, mode and the on/off/inherit rows cycle on a left click (right
@@ -85,6 +88,7 @@ public final class QuickOptions {
         modBus.addListener(RegisterKeyMappingsEvent.class, e -> e.register(KEY));
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(ClientTickEvent.Pre.class, e -> tick());
+        bus.addListener(ScreenEvent.Init.Post.class, QuickOptions::onInit);
         bus.addListener(ScreenEvent.Render.Post.class, QuickOptions::onRender);
         bus.addListener(ScreenEvent.KeyPressed.Pre.class, QuickOptions::onKey);
         bus.addListener(ScreenEvent.MouseButtonPressed.Pre.class, QuickOptions::onPress);
@@ -113,8 +117,9 @@ public final class QuickOptions {
             return;
         }
         if (mc.level == null) return;
-        ctx = detect(mc.screen);
-        sizeView = detectView(mc.screen);
+        MapMod fullscreen = fullscreenMap(mc.screen);
+        ctx = fullscreen == MapMod.GLOBAL ? detect(mc.screen) : fullscreen;
+        sizeView = fullscreen == MapMod.GLOBAL ? MapView.MINIMAP : MapView.FULLSCREEN;
         page = 0;
         clicks = 0;
         if (mc.screen == null) mc.setScreen(new HostScreen());
@@ -156,6 +161,19 @@ public final class QuickOptions {
     // ---------------------------------------------------------------------------------------------
     // Events
 
+    private static void onInit(ScreenEvent.Init.Post e) {
+        Screen screen = e.getScreen();
+        MapMod map = fullscreenMap(screen);
+        if (map != MapMod.GLOBAL) e.addListener(new MapOptionsButton(screen, map));
+    }
+
+    private static MapOptionsButton mapButton(Screen screen) {
+        for (var child : screen.children()) {
+            if (child instanceof MapOptionsButton button) return button;
+        }
+        return null;
+    }
+
     private static boolean active(Screen screen) {
         if (!open) return false;
         if (screen != owner) {
@@ -179,18 +197,24 @@ public final class QuickOptions {
             e.setCanceled(true);
             return;
         }
-        if (!open || !active(screen)) return;
-        if (e.getKeyCode() == GLFW.GLFW_KEY_ESCAPE && !(screen instanceof HostScreen)) {
+        if (active(screen) && e.getKeyCode() == GLFW.GLFW_KEY_ESCAPE && !(screen instanceof HostScreen)) {
             close();
+            e.setCanceled(true);
+        } else if (screen.getFocused() instanceof MapOptionsButton button
+                && button.keyPressed(e.getKeyCode(), e.getScanCode(), e.getModifiers())) {
             e.setCanceled(true);
         }
     }
 
     private static void onRender(ScreenEvent.Render.Post e) {
-        if (!open || !active(e.getScreen())) return;
-        Minecraft mc = Minecraft.getInstance();
         GuiGraphics g = e.getGuiGraphics();
         Screen screen = e.getScreen();
+        boolean panelOpen = active(screen);
+        MapOptionsButton button = mapButton(screen);
+        int mouseX = e.getMouseX(), mouseY = e.getMouseY();
+        if (button != null) button.drawOverlay(screen, g, mouseX, mouseY, !panelOpen || !over(screen, mouseX, mouseY));
+        if (!panelOpen) return;
+        Minecraft mc = Minecraft.getInstance();
         build();
         int h = height();
         int x = x(screen.width), y = y(screen.height, h);
@@ -216,7 +240,15 @@ public final class QuickOptions {
 
     private static void onPress(ScreenEvent.MouseButtonPressed.Pre e) {
         Screen screen = e.getScreen();
-        if (!open || !active(screen) || !over(screen, e.getMouseX(), e.getMouseY())) return;
+        if (!active(screen) || !over(screen, e.getMouseX(), e.getMouseY())) {
+            MapOptionsButton button = mapButton(screen);
+            if (button != null && button.mouseClicked(e.getMouseX(), e.getMouseY(), e.getButton())) {
+                button.pressed = true;
+                screen.setFocused(button);
+                e.setCanceled(true);
+            }
+            return;
+        }
         e.setCanceled(true);
         build();
         int h = height();
@@ -243,6 +275,14 @@ public final class QuickOptions {
     }
 
     private static void onRelease(ScreenEvent.MouseButtonReleased.Pre e) {
+        if (e.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            MapOptionsButton button = mapButton(e.getScreen());
+            if (button != null && button.pressed) {
+                button.pressed = false;
+                e.setCanceled(true);
+                return;
+            }
+        }
         if (!open) return;
         boolean was = draggingPanel || activeSlider != null;
         draggingPanel = false;
@@ -252,8 +292,15 @@ public final class QuickOptions {
     }
 
     private static void onDrag(ScreenEvent.MouseDragged.Pre e) {
-        if (!open || !active(e.getScreen())) return;
         Screen screen = e.getScreen();
+        if (e.getMouseButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            MapOptionsButton button = mapButton(screen);
+            if (button != null && button.pressed) {
+                e.setCanceled(true);
+                return;
+            }
+        }
+        if (!active(screen)) return;
         if (draggingPanel) {
             posX = (int) e.getMouseX() - dragDx;
             posY = (int) e.getMouseY() - dragDy;
@@ -301,6 +348,53 @@ public final class QuickOptions {
     private static int y(int screenH, int h) {
         int y = posY != null ? posY : (screenH - h) / 2;
         return Math.max(0, Math.min(y, Math.max(0, screenH - h)));
+    }
+
+    private static final class MapOptionsButton extends Button {
+        private static final int SIZE = 18;
+        private static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath(MobMapIcons.MODID, "logo");
+        private final MapMod map;
+        private boolean pressed;
+
+        private MapOptionsButton(Screen screen, MapMod map) {
+            super(0, 0, SIZE, SIZE, Component.translatable("mob_map_icons.options.title"), button -> toggle(),
+                    DEFAULT_NARRATION);
+            this.map = map;
+            position(screen);
+        }
+
+        private void position(Screen screen) {
+            switch (map) {
+                case FTB -> {
+                    var player = Minecraft.getInstance().player;
+                    // FTB adds a server settings button for operators at the bottom of the sidebar.
+                    int buttons = player != null && player.hasPermissions(2) ? 3 : 2;
+                    setPosition(0, screen.height - SIZE * (buttons + 1) - 2);
+                }
+                case JOURNEYMAP -> setPosition(5, screen.height / 2 + 42); // Below the zoom buttons.
+                case XAERO -> setPosition(5, 30); // Below Xaero's settings button.
+                case GLOBAL -> throw new IllegalStateException("Map button requires a fullscreen map");
+            }
+        }
+
+        // Some map screens skip vanilla widget rendering. Draw once after the map and below the panel.
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+
+        private void drawOverlay(Screen screen, GuiGraphics g, int mouseX, int mouseY, boolean allowHover) {
+            position(screen);
+            isHovered = allowHover && isMouseOver(mouseX, mouseY);
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            super.renderWidget(g, mouseX, mouseY, 0);
+            g.pose().popPose();
+            if (isHovered) g.renderTooltip(Minecraft.getInstance().font, getMessage(), mouseX, mouseY);
+        }
+
+        @Override
+        public void renderString(GuiGraphics g, Font font, int color) {
+            g.blitSprite(LOGO, getX() + 1, getY() + 1, 16, 16);
+        }
     }
 
     /** A change was made: apply it to the live icons now; the file is written by {@link #commit()}. */
@@ -361,12 +455,13 @@ public final class QuickOptions {
         return MapMod.GLOBAL;
     }
 
-    /** FULLSCREEN over a map mod's full-screen map screen (FTB large map, JourneyMap fullscreen, Xaero world map), else MINIMAP. */
-    static MapView detectView(Screen screen) {
-        String n = screenClass(screen);
-        boolean full = n.contains("LargeMapScreen") || n.startsWith("journeymap.client.ui.fullscreen.")
-                || n.startsWith("xaero.map.gui.GuiMap");
-        return full ? MapView.FULLSCREEN : MapView.MINIMAP;
+    private static MapMod fullscreenMap(Screen screen) {
+        if (screenClass(screen).equals("dev.ftb.mods.ftbchunks.client.gui.LargeMapScreen")) return MapMod.FTB;
+        for (Class<?> type = screen == null ? null : screen.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().equals("journeymap.client.ui.fullscreen.Fullscreen")) return MapMod.JOURNEYMAP;
+            if (type.getName().equals("xaero.map.gui.GuiMap")) return MapMod.XAERO;
+        }
+        return MapMod.GLOBAL;
     }
 
     /** For the dev harness: open the panel on a given section (and optionally the size view: {@code ftb:fullscreen}). */

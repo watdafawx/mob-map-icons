@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Click the Mob Map Icons logo in the left toolbar of FTB Chunks, JourneyMap or Xaero's World Map to open Quick Options
+  directly on that map's tab. Hover over the logo to see its name. The existing hotkey still works.
+
 ## 0.5.0
 
 - Apotheosis invader bosses (client side only, no Apotheosis dependency): the icon is outlined in the boss's rarity

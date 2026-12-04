@@ -119,6 +119,9 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    from('src/main/resources/logo.png') {
+        into "assets/${mod_id}/textures/gui/sprites"
+    }
     def expandProps = [
             mod_id                 : mod_id,
             mod_name               : mod_name,
