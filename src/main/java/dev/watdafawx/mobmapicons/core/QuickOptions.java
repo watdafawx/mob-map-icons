@@ -7,6 +7,9 @@ import dev.watdafawx.mobmapicons.api.IconMode;
 import dev.watdafawx.mobmapicons.api.IconStyle;
 import dev.watdafawx.mobmapicons.api.MapMod;
 import dev.watdafawx.mobmapicons.api.MapView;
+import io.github.watdafawx.foxui.GuiKitTheme;
+import io.github.watdafawx.foxui.KitButton;
+import io.github.watdafawx.foxui.KitSwitch;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -62,7 +65,15 @@ public final class QuickOptions {
     public static final KeyMapping KEY = new KeyMapping("key.mob_map_icons.options", KeyConflictContext.UNIVERSAL,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
 
-    private static final int W = 224, ROW = 14, GAP = 2, PAD = 5, HEADER = 14;
+    private static final int W = 232, ROW = 16, GAP = 2, PAD = 6, HEADER = 18;
+
+    /** Fox UI look: AE2's own sprites when AE2 is installed (so AE2 Darkmode re-skins it), else Fox UI's light/dark. Reloaded each time the panel opens. */
+    private static GuiKitTheme theme;
+
+    private static GuiKitTheme theme() {
+        if (theme == null) theme = GuiKitTheme.load(GuiKitTheme.Mode.AUTO);
+        return theme;
+    }
     private static final int[] SIZE_PRESETS = {8, 12, 16, 20, 24, 32, 40, 48, 64};
 
     private static boolean open;
@@ -122,6 +133,7 @@ public final class QuickOptions {
         sizeView = fullscreen == MapMod.GLOBAL ? MapView.MINIMAP : MapView.FULLSCREEN;
         page = 0;
         clicks = 0;
+        theme = GuiKitTheme.load(GuiKitTheme.Mode.AUTO);
         if (mc.screen == null) mc.setScreen(new HostScreen());
         owner = mc.screen;
         open = true;
@@ -220,10 +232,10 @@ public final class QuickOptions {
         int x = x(screen.width), y = y(screen.height, h);
         g.pose().pushPose();
         g.pose().translate(0, 0, 500);
-        g.fill(x - 1, y - 1, x + W + 1, y + h + 1, 0xFF000000);
-        g.fill(x, y, x + W, y + h, 0xC0181820);
-        g.fill(x, y, x + W, y + HEADER, 0xE0303048);
-        g.drawString(mc.font, Component.translatable("mob_map_icons.options.title"), x + PAD, y + 3, 0xFFFFFF, false);
+        GuiKitTheme th = theme();
+        th.drawPanel(g, x, y, W, h);
+        g.drawString(mc.font, Component.translatable("mob_map_icons.options.title"), x + PAD, y + (HEADER - 7) / 2 + 1, th.text, false);
+        th.drawDivider(g, x + PAD, y + HEADER, W - 2 * PAD);
         int ry = y + HEADER + PAD;
         for (Row r : rows) {
             r.draw(g, mc, x + PAD, ry, W - 2 * PAD, e.getMouseX(), e.getMouseY());
@@ -351,7 +363,7 @@ public final class QuickOptions {
     }
 
     private static final class MapOptionsButton extends Button {
-        private static final int SIZE = 18;
+        private static final int SIZE = 20;
         private static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath(MobMapIcons.MODID, "logo");
         private final MapMod map;
         private boolean pressed;
@@ -386,14 +398,15 @@ public final class QuickOptions {
             isHovered = allowHover && isMouseOver(mouseX, mouseY);
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
-            super.renderWidget(g, mouseX, mouseY, 0);
+            KitButton.paintFace(g, theme(), this, false, false);
+            renderString(g, Minecraft.getInstance().font, 0);
             g.pose().popPose();
             if (isHovered) g.renderTooltip(Minecraft.getInstance().font, getMessage(), mouseX, mouseY);
         }
 
         @Override
         public void renderString(GuiGraphics g, Font font, int color) {
-            g.blitSprite(LOGO, getX() + 1, getY() + 1, 16, 16);
+            g.blitSprite(LOGO, getX() + 2, getY() + 2, 16, 16);
         }
     }
 
@@ -631,12 +644,35 @@ public final class QuickOptions {
             return mx >= x && mx < x + w && my >= y && my < y + ROW;
         }
 
-        static void box(GuiGraphics g, int x, int y, int w, boolean hover) {
-            g.fill(x, y, x + w, y + ROW, hover ? 0xFF58587A : 0xFF3A3A52);
+        /** A Fox UI button face; {@code selected} adds the accent bar and outline Fox UI uses for the active tab or toggle. */
+        static void face(GuiGraphics g, int x, int y, int w, boolean hover, boolean selected) {
+            GuiKitTheme th = theme();
+            th.drawButtonBg(g, x, y, w, ROW, true, hover);
+            if (selected) {
+                int bar = th.dark ? 0xFF7CC0F5 : 0xFF1D62A8;
+                g.fill(x + 2, y + ROW - 3, x + w - 2, y + ROW - 1, bar);
+                g.renderOutline(x, y, w, ROW, bar);
+            }
         }
 
-        static void text(GuiGraphics g, Minecraft mc, Component c, int x, int y, int w) {
-            g.drawString(mc.font, c, x + (w - mc.font.width(c)) / 2, y + 3, 0xFFFFFF, false);
+        /** A label centred on a button face, in the theme's contrast-checked button text colour. */
+        static void label(GuiGraphics g, Minecraft mc, Component c, int x, int y, int w, boolean hover) {
+            GuiKitTheme th = theme();
+            int color = hover ? th.btnHoverText : th.btnText;
+            int tx = x + Math.max(3, (w - mc.font.width(c)) / 2);
+            GuiKitTheme.drawClippedText(g, mc.font, c, tx, x + w - 3, y + (ROW - 7) / 2 + th.buttonTextYOffset(true, hover), color, th.btnShadow);
+        }
+
+        static void button(GuiGraphics g, Minecraft mc, Component c, int x, int y, int w, boolean hover, boolean selected) {
+            face(g, x, y, w, hover, selected);
+            label(g, mc, c, x, y, w, hover);
+        }
+
+        /** A Fox UI switch with its label to the right, the row being the hover area. */
+        static void switchRow(GuiGraphics g, Minecraft mc, Component c, int x, int y, int w, boolean hover, boolean on) {
+            GuiKitTheme th = theme();
+            KitSwitch.paint(g, th, x + 2, y + (ROW - 12) / 2, on, hover, true);
+            GuiKitTheme.drawClippedText(g, mc.font, c, x + 2 + 22 + 5, x + w, y + (ROW - 7) / 2, th.text, false);
         }
     }
 
@@ -711,8 +747,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            text(g, mc, Component.translatable("mob_map_icons.options." + key, display.apply(value.get())), x, y, w);
+            button(g, mc, Component.translatable("mob_map_icons.options." + key, display.apply(value.get())), x, y, w, hover(x, y, w, mx, my), false);
         }
 
         @Override
@@ -753,11 +788,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            boolean on = value.get();
-            g.fill(x + 3, y + 2, x + 12, y + 11, 0xFF101018);
-            if (on) g.fill(x + 4, y + 3, x + 11, y + 10, 0xFF55DD66);
-            g.drawString(mc.font, Component.translatable("mob_map_icons.options." + key), x + 17, y + 3, 0xFFFFFF, false);
+            switchRow(g, mc, Component.translatable("mob_map_icons.options." + key), x, y, w, hover(x, y, w, mx, my), value.get());
         }
 
         @Override
@@ -820,13 +851,12 @@ public final class QuickOptions {
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
             int lw = hasToggle() ? w - TOGGLE_W - GAP : w;
-            box(g, x, y, lw, hover(x, y, lw, mx, my));
             String key = "mob_map_icons.options.iconSize." + view().name().toLowerCase(Locale.ROOT);
-            text(g, mc, Component.translatable(key, shown()), x, y, lw);
+            button(g, mc, Component.translatable(key, shown()), x, y, lw, hover(x, y, lw, mx, my), false);
             if (hasToggle()) {
                 int bx = x + lw + GAP;
-                g.fill(bx, y, bx + TOGGLE_W, y + ROW, hover(bx, y, TOGGLE_W, mx, my) ? 0xFF6A8FD0 : 0xFF4A6FB0);
-                text(g, mc, Component.translatable("mob_map_icons.options.view." + view().name().toLowerCase(Locale.ROOT)), bx, y, TOGGLE_W);
+                button(g, mc, Component.translatable("mob_map_icons.options.view." + view().name().toLowerCase(Locale.ROOT)), bx, y, TOGGLE_W,
+                        hover(bx, y, TOGGLE_W, mx, my), true);
             }
         }
 
@@ -890,9 +920,9 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            text(g, mc, Component.translatable("mob_map_icons.options.jmView",
-                    Component.translatable("mob_map_icons.options.viewLong." + sizeView.name().toLowerCase(Locale.ROOT))), x, y, w);
+            button(g, mc, Component.translatable("mob_map_icons.options.jmView",
+                    Component.translatable("mob_map_icons.options.viewLong." + sizeView.name().toLowerCase(Locale.ROOT))), x, y, w,
+                    hover(x, y, w, mx, my), false);
         }
 
         @Override
@@ -957,10 +987,16 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my) || activeSlider == this);
-            int fill = (int) (w * Math.max(0, Math.min(1, (get() - min) / (max - min))));
-            g.fill(x, y, x + fill, y + ROW, 0xFF4A6FB0);
-            text(g, mc, Component.translatable("mob_map_icons.options." + key, show()), x, y, w);
+            GuiKitTheme th = theme();
+            boolean hot = hover(x, y, w, mx, my) || activeSlider == this;
+            th.drawFieldBg(g, x, y, w, ROW, true, hot);
+            int fill = (int) ((w - 2) * Math.max(0, Math.min(1, (get() - min) / (max - min))));
+            int accent = th.accentBlue;
+            // Recessed track with a translucent tint and a crisp bottom bar, so the label stays readable at any value.
+            g.fill(x + 1, y + 1, x + 1 + fill, y + ROW - 3, (0x30 << 24) | (accent & 0xFFFFFF));
+            g.fill(x + 1, y + ROW - 3, x + 1 + fill, y + ROW - 1, 0xFF000000 | (accent & 0xFFFFFF));
+            Component c = Component.translatable("mob_map_icons.options." + key, show());
+            GuiKitTheme.drawClippedText(g, mc.font, c, x + Math.max(3, (w - mc.font.width(c)) / 2), x + w - 3, y + (ROW - 3 - 7) / 2 + 1, th.fieldText, false);
         }
     }
 
@@ -980,8 +1016,7 @@ public final class QuickOptions {
             for (int i = 0; i < t.size(); i++) {
                 int cx = x + i * cell, cw = i == t.size() - 1 ? w - i * cell : cell - 1;
                 boolean sel = t.get(i) == ctx;
-                g.fill(cx, y, cx + cw, y + ROW, sel ? 0xFF4A6FB0 : hover(cx, y, cw, mx, my) ? 0xFF58587A : 0xFF3A3A52);
-                text(g, mc, Component.translatable("mob_map_icons.options.tab." + t.get(i).id()), cx, y, cw);
+                button(g, mc, Component.translatable("mob_map_icons.options.tab." + t.get(i).id()), cx, y, cw, hover(cx, y, cw, mx, my), sel);
             }
         }
 
@@ -1014,7 +1049,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            g.drawString(mc.font, Component.translatable("mob_map_icons.options." + key), x + 2, y + 3, 0xFFA0A0B8, false);
+            g.drawString(mc.font, Component.translatable("mob_map_icons.options." + key), x + 2, y + (ROW - 7) / 2, theme().muted, false);
         }
 
         @Override
@@ -1061,10 +1096,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            g.fill(x + 3, y + 2, x + 12, y + 11, 0xFF101018);
-            if (all()) g.fill(x + 4, y + 3, x + 11, y + 10, 0xFF55DD66);
-            g.drawString(mc.font, Component.translatable("mob_map_icons.options.sameAsGlobal"), x + 17, y + 3, 0xFFFFFF, false);
+            switchRow(g, mc, Component.translatable("mob_map_icons.options.sameAsGlobal"), x, y, w, hover(x, y, w, mx, my), all());
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
@@ -1109,8 +1141,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            text(g, mc, Component.translatable(forward ? "mob_map_icons.options.more" : "mob_map_icons.options.back"), x, y, w);
+            button(g, mc, Component.translatable(forward ? "mob_map_icons.options.more" : "mob_map_icons.options.back"), x, y, w, hover(x, y, w, mx, my), false);
         }
 
         @Override
@@ -1143,8 +1174,7 @@ public final class QuickOptions {
 
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
-            box(g, x, y, w, hover(x, y, w, mx, my));
-            text(g, mc, Component.translatable("mob_map_icons.options.native." + entry.key(), value()), x, y, w);
+            button(g, mc, Component.translatable("mob_map_icons.options.native." + entry.key(), value()), x, y, w, hover(x, y, w, mx, my), false);
         }
 
         @Override
@@ -1210,10 +1240,8 @@ public final class QuickOptions {
         @Override
         void draw(GuiGraphics g, Minecraft mc, int x, int y, int w, double mx, double my) {
             int half = (w - 4) / 2;
-            box(g, x, y, half, hover(x, y, half, mx, my));
-            text(g, mc, Component.translatable("mob_map_icons.options.fullConfig"), x, y, half);
-            box(g, x + half + 4, y, half, hover(x + half + 4, y, half, mx, my));
-            text(g, mc, Component.translatable("mob_map_icons.options.close"), x + half + 4, y, half);
+            button(g, mc, Component.translatable("mob_map_icons.options.fullConfig"), x, y, half, hover(x, y, half, mx, my), false);
+            button(g, mc, Component.translatable("mob_map_icons.options.close"), x + half + 4, y, half, hover(x + half + 4, y, half, mx, my), false);
         }
 
         @Override

@@ -293,3 +293,12 @@ API notes for each map mod are in [`docs/research`](docs/research).
 
 MIT, see [LICENSE](LICENSE). Not affiliated with FTB, Xaero or JourneyMap; their mods are optional
 runtime integrations and nothing from them is bundled.
+
+The panel's look comes from [Fox UI](https://github.com/watdafawx/Fox-UI) (bundled). Fox UI is inspired by
+Applied Energistics 2 by Team AppliedEnergistics and the AE2 Darkmode 1.4 resource pack. When AE2 is installed the panel
+uses its sprites, so AE2 Darkmode applies; neither is required or distributed here.
+
+<p align="center">
+  <img src="docs/screenshots/foxui-panel-ae2-light.png" alt="Quick options with AE2 installed" width="420">
+  <img src="docs/screenshots/foxui-panel-ae2-dark.png" alt="Quick options with AE2 Darkmode" width="420">
+</p>

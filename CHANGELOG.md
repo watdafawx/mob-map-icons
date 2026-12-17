@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- The Quick Options panel and the toolbar button now use the shared [Fox UI](https://github.com/watdafawx/Fox-UI) look: Fox UI buttons, switches, tabs and sliders, with the active tab and the Mini / Full toggle marked by an accent bar. With Applied Energistics 2 installed it uses AE2's own button, panel and switch sprites, so the AE2 Darkmode resource pack re-skins it too; without AE2 it uses Fox UI's own light or dark look.
+- Rows are 16 px tall, the panel is slightly wider, and every text colour is contrast-checked against its background.
+- Fox UI 1.0.0 is bundled inside the jar. Nothing extra to install, and the controls, wheel and click behaviour are unchanged.
+
 ## 0.5.1
 
 - Click the Mob Map Icons logo in the left toolbar of FTB Chunks, JourneyMap or Xaero's World Map to open Quick Options

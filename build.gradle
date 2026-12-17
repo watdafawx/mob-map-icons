@@ -75,8 +75,18 @@ repositories {
     }
 }
 
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = rootProject.file('gradle/fox-ui') } }
+        filter { includeModule 'io.github.watdafawx', 'fox-ui-neoforge' }
+    }
+}
+
 dependencies {
-    // Nothing is required beyond NeoForge itself: every map mod this talks to is optional, declared
+    // Fox UI is bundled jar-in-jar, so players install nothing extra.
+    jarJar(implementation("io.github.watdafawx:fox-ui-neoforge:${fox_ui_version}"))
+
+    // Nothing else is required beyond NeoForge itself: every map mod this talks to is optional, declared
     // "optional" in neoforge.mods.toml, and reached through a ModList.isLoaded(...) guard. Nothing in
     // this block may ever become a runtime requirement of the shipped jar.
     //
