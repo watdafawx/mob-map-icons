@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - Bundles [Fox UI](https://github.com/watdafawx/Fox-UI) 1.4.0 (was 1.0.0). The Quick Options panel and the toolbar button keep their layout and controls.
 
