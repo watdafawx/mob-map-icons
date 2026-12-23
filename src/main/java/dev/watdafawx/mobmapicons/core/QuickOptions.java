@@ -398,7 +398,7 @@ public final class QuickOptions {
             isHovered = allowHover && isMouseOver(mouseX, mouseY);
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
-            KitButton.paintFace(g, theme(), this, false, false);
+            KitButton.paintFace(g, theme(), this, false);
             renderString(g, Minecraft.getInstance().font, 0);
             g.pose().popPose();
             if (isHovered) g.renderTooltip(Minecraft.getInstance().font, getMessage(), mouseX, mouseY);
@@ -660,7 +660,7 @@ public final class QuickOptions {
             GuiKitTheme th = theme();
             int color = hover ? th.btnHoverText : th.btnText;
             int tx = x + Math.max(3, (w - mc.font.width(c)) / 2);
-            GuiKitTheme.drawClippedText(g, mc.font, c, tx, x + w - 3, y + (ROW - 7) / 2 + th.buttonTextYOffset(true, hover), color, th.btnShadow);
+            GuiKitTheme.drawClippedText(g, mc.font, c, tx, x + w - 3, y + (ROW - 7) / 2 + th.buttonTextYOffset(true, hover), color, false);
         }
 
         static void button(GuiGraphics g, Minecraft mc, Component c, int x, int y, int w, boolean hover, boolean selected) {

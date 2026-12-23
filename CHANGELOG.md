@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bundles [Fox UI](https://github.com/watdafawx/Fox-UI) 1.4.0 (was 1.0.0). The Quick Options panel and the toolbar button keep their layout and controls.
+
 ## 0.6.0
 
 - The Quick Options panel and the toolbar button now use the shared [Fox UI](https://github.com/watdafawx/Fox-UI) look: Fox UI buttons, switches, tabs and sliders, with the active tab and the Mini / Full toggle marked by an accent bar. With Applied Energistics 2 installed it uses AE2's own button, panel and switch sprites, so the AE2 Darkmode resource pack re-skins it too; without AE2 it uses Fox UI's own light or dark look.
